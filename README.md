@@ -2,7 +2,7 @@
 
 A 16-bit style side-scrolling beat 'em up inspired by Fiore dei Liberi's *The Flower of Battle*.
 
-**Play it: https://riippi.github.io/medieval/**
+**Play it: https://moriest.fi/medieval/**
 
 Or open `index.html` in a browser. There is nothing to install or build.
 
