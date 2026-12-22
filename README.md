@@ -1,0 +1,28 @@
+# Fior di Battaglia
+
+A 16-bit style side-scrolling beat 'em up inspired by Fiore dei Liberi's *The Flower of Battle*.
+
+**Play it: https://riippi.github.io/medieval/**
+
+Or open `index.html` in a browser. There is nothing to install or build.
+
+| Action | Keys | Gamepad |
+| --- | --- | --- |
+| Move (double-tap to run) | Arrows / WASD | D-pad / stick |
+| Strike | J / Z | X |
+| Heavy (hold for posta di donna) | K / X | Y |
+| Guard (time it to parry) | L / C | B, RB, RT |
+| Jump | Space | A |
+| Tutta volta (half the blue meter) | I / V | LB, LT |
+| Start / pause | Enter / P | Start / Back |
+| Mute, scanlines | M, T | |
+
+## Code
+
+- `src/gfx.js`: pixel rasteriser, palettes, font, title lettering
+- `src/rig.js`: characters, poses and animations
+- `src/scenery.js`: the four painted stages
+- `src/audio.js`: synthesised music and effects
+- `src/game.js`: combat, enemies, boss, waves (tuning tables are at the top)
+- `src/ui.js`: rendering, HUD, manuscript pages, game flow
+- `src/main.js`: keyboard, gamepad, touch, main loop
