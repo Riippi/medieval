@@ -26,3 +26,4 @@ Or open `index.html` in a browser. There is nothing to install or build.
 - `src/game.js`: combat, enemies, boss, waves (tuning tables are at the top)
 - `src/ui.js`: rendering, HUD, manuscript pages, game flow
 - `src/main.js`: keyboard, gamepad, touch, main loop
+- `music-test.html`: music player, including the unused track "Ferro e Fuoco"

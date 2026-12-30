@@ -64,6 +64,49 @@ const AudioSys = (() => {
     bass: (m, t, l, v) => { tone('triangle', hz(m), t, l * .8, v * .8, { d: .12, s: .55, out: mus }); tone('square', hz(m), t, l * .4, v * .14, { lp: 500, out: mus }); },
     drone: (m, t, l, v) => { tone('sawtooth', hz(m), t, l, v * .11, { lp: 700, a: .1, out: mus }); tone('sawtooth', hz(m + 7), t, l, v * .08, { lp: 800, det: 5, a: .1, out: mus }); },
   };
+
+  /* The heavy band: snarling horns, driven low strings, chanting, war drums and an
+     anvil in a big hall. Built the first time a song asks for it. */
+  let hall = null;
+  function openHall() {
+    if (!hall) {
+      const out = ctx.createGain(), dry = ctx.createGain(), send = ctx.createGain(), rev = ctx.createConvolver(), drive = ctx.createWaveShaper(), growl = ctx.createWaveShaper(), cab = ctx.createBiquadFilter();
+      const n = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += (Math.random() * 2 - 1 - lp) * (.55 - .45 * k); d[i] = lp * Math.pow(1 - k, 3.2); } }
+      rev.buffer = ir; send.gain.value = .3;
+      const curve = new Float32Array(1025); for (let i = 0; i < 1025; i++) curve[i] = Math.tanh((i / 512 - 1) * 5) * .5;
+      drive.curve = curve; drive.oversample = '2x'; cab.type = 'lowpass'; cab.frequency.value = 2900;
+      const bite = new Float32Array(1025); for (let i = 0; i < 1025; i++) bite[i] = Math.tanh((i / 512 - 1) * 2.6) * .62; // the brass is pushed until it snarls
+      growl.curve = bite; growl.oversample = '2x'; growl.connect(dry);
+      drive.connect(cab); cab.connect(dry); dry.connect(out); dry.connect(send); send.connect(rev); rev.connect(out); out.connect(mus);
+      hall = { out, dry, drive, growl };
+    }
+    hall.out.gain.cancelScheduledValues(ctx.currentTime); hall.out.gain.setValueAtTime(1, ctx.currentTime);
+  }
+  function stack(voices, t, len, vol, o) { // many oscillators through one filter: a section, not a soloist
+    const g = ctx.createGain(), fl = ctx.createBiquadFilter(), end = t + Math.max(len, o.a + o.d) + o.r + .05;
+    fl.type = 'lowpass'; fl.Q.value = o.q || .7; fl.frequency.setValueAtTime(o.f0, t); fl.frequency.exponentialRampToValueAtTime(o.f1, t + o.a + .02); fl.frequency.exponentialRampToValueAtTime(o.f2, t + o.a + .02 + Math.max(.05, len * .7));
+    env(g, t, o.a, vol, o.d, o.s, len, o.r);
+    for (const [m, det, type] of voices) {
+      const os = ctx.createOscillator(); os.type = type || 'sawtooth'; os.frequency.setValueAtTime(hz(m), t); os.detune.setValueAtTime(det - (o.scoop || 0), t);
+      if (o.scoop) os.detune.linearRampToValueAtTime(det, t + .07);
+      os.connect(fl); os.start(t); os.stop(end);
+    }
+    if (o.formants) for (const [f, q, a] of o.formants) { const b = ctx.createBiquadFilter(), bg = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = a; fl.connect(b); b.connect(bg); bg.connect(g); } else fl.connect(g);
+    g.connect(o.out || hall.dry);
+  }
+  Object.assign(INST, {
+    horns: (m, t, l, v) => stack([[m, -9], [m, 8], [m - 12, -6], [m - 12, 6], [m - 24, 0, 'square']], t, l * .88, v * .29, { a: .014, d: .12, s: .72, r: .08, f0: 500, f1: 4000, f2: 1700, q: 1.8, scoop: 10, out: hall.growl }),
+    trombones: (m, t, l, v) => stack([[m, -8], [m, 8], [m + 7, 3], [m + 12, -5]], t, l * .9, v * .3, { a: .014, d: .18, s: .65, r: .08, f0: 300, f1: 2400, f2: 900, q: 2.2, out: hall.growl }),
+    chug: (m, t, l, v) => stack([[m, -5], [m, 6], [m + 7, 0]], t, l * .55, v * .34, { a: .004, d: .07, s: .35, r: .03, f0: 1900, f1: 1500, f2: 420, out: hall.drive }),
+    chant: (m, t, l, v) => { stack([[m, -14], [m, 12], [m + .08, 3], [m - 12, -6]], t, l * .85, v * .8, { a: .03, d: .12, s: .7, r: .09, f0: 1200, f1: 3200, f2: 2200, scoop: 60, formants: [[470, 4, 1], [860, 6, .8], [2450, 8, .3]] }); noise(t, .07, v * .1, 'bandpass', 1300, { out: hall.dry }); },
+    skin: (m, t, l, v) => { tone('sine', 235, t, .03, v * 1.5, { to: 118, tt: .06, a: .002, d: .13, s: .01, out: hall.dry }); noise(t, .045, v * 1.1, 'bandpass', 1100, { out: hall.dry }); },
+    war: (m, t, l, v) => { tone('sine', 128, t, .1, v * 1.25, { to: 41, tt: .13, a: .002, d: .26, s: .01, out: hall.dry }); tone('triangle', 74, t, .06, v * .5, { to: 50, tt: .2, a: .002, d: .3, s: .01, out: hall.dry }); noise(t, .06, v * .5, 'lowpass', 1500, { to: 200, out: hall.dry }); },
+    timp: (m, t, l, v) => { tone('sine', hz(m) * 1.1, t, .08, v * 1.05, { to: hz(m), tt: .05, a: .002, d: .5, s: .01, out: hall.dry }); tone('sine', hz(m) * 1.5, t, .04, v * .28, { a: .002, d: .28, s: .01, out: hall.dry }); noise(t, .04, v * .3, 'bandpass', 700, { out: hall.dry }); },
+    anvil: (m, t, l, v) => { for (const [k, a, d] of [[1, 1, .5], [1.51, .8, .38], [2.27, .7, .3], [3.13, .5, .2], [4.36, .35, .12]]) tone('sine', 1320 * k, t, .01, v * a * .23, { a: .001, d, s: .001, out: hall.dry }); noise(t, .03, v * .5, 'highpass', 4200, { out: hall.dry }); },
+    crash: (m, t, l, v) => { noise(t, 1.9, v * .5, 'highpass', 3600, { out: hall.dry }); noise(t, .5, v * .5, 'lowpass', 900, { to: 90, out: hall.dry }); },
+  });
+
   const DRUM = {
     x: (t, v) => { tone('sine', 130, t, .06, v * .9, { to: 48, tt: .1, d: .12, s: .01, out: mus }); noise(t, .03, v * .14, 'lowpass', 900, { out: mus }); },
     o: (t, v) => { tone('sine', 210, t, .04, v * .5, { to: 120, tt: .07, d: .08, s: .01, out: mus }); noise(t, .05, v * .12, 'bandpass', 1500, { out: mus }); },
@@ -84,7 +127,49 @@ const AudioSys = (() => {
     borgo: { u: .144, bar: 6, lead: 'shawm', mel: [BORGO, BORGO, BORGO2, BORGO2], ch: ['GGCDGGFG', 'GGCDGGFG', 'GFFGCGCG', 'GFFGCGCG'], arp: .6, bass: 1, drums: ['xttsto', 'xttsoo'], drone: 31, vol: 1 },
     piazza: { u: .134, bar: 6, lead: 'shawm', tr: 3, mel: [SALT2, SALT, SALT2, BORGO], ch: ['DGGAFCAD', 'DDDCDFAD', 'DGGAFCAD', 'GGCDGGFG'], arp: .6, bass: 1, drums: ['xtsxts', 'xotxss'], drone: 38, vol: 1 },
     boss: { u: .126, bar: 8, lead: 'shawm', mel: ['D5:3 Eb5:1 D5:2 A4:2 | Bb4:3 A4:1 G4:2 A4:2 | D5:2 F5:2 Eb5:2 D5:2 | C#5:4 A4:4 | D5:3 F5:1 A5:2 G5:2 | F5:2 Eb5:2 D5:2 C#5:2 | D5:1 Eb5:1 F5:1 G5:1 A5:2 C#5:2 | D5:7 -:1', 'A5:3 Bb5:1 A5:2 F5:2 | G5:3 F5:1 Eb5:2 G5:2 | F5:1 G5:1 F5:1 Eb5:1 D5:2 F5:2 | E5:4 C#5:4 | D5:2 D6:2 C6:2 A5:2 | Bb5:2 A5:2 G5:2 F5:2 | Eb5:1 F5:1 Eb5:1 D5:1 C#5:2 E5:2 | D5:7 -:1'], ch: ['dgdXdgXd', 'dgdXdgXd'], arp: .5, bass: 2, drums: ['x-tss-xo', 'xxtss-ss'], drone: 38, vol: 1.05 },
+    // test piece, not used by the game yet: hear it in music-test.html
+    ferro: { u: .146, vol: .9, hall: 1, make: forge, mel: [
+      'E4:3 E4:1 E4:2 G4:2 A4:6 -:2 | B4:4 A4:2 G4:2 E4:6 -:2 | E4:3 E4:1 E4:2 G4:2 A4:8 | D5:6 A4:2 B4:6 -:2 | D5:3 D5:1 B4:2 D5:2 A4:6 -:2 | B4:3 A4:1 G4:4 E4:6 -:2 | G4:3 G4:1 G4:2 A4:2 B4:4 D5:4 | D5:2 B4:2 E4:10 -:2',
+      'E5:6 D5:2 B4:6 -:2 | A4:3 B4:1 D5:4 B4:6 -:2 | E5:6 D5:2 A4:6 -:2 | G4:3 A4:1 B4:4 E4:6 -:2 | G4:3 A4:1 G4:4 B4:8 | A4:3 B4:1 A4:4 D5:8 | E5:4 B4:4 D5:4 G5:4 | E5:4 E5:2 E5:2 E5:6 -:2',
+      'E4:2 E4:2 G4:4 E4:4 -:4 | D4:2 D4:2 E4:8 -:4 | E4:2 E4:2 G4:4 A4:4 -:4 | G4:2 D4:2 E4:8 -:4 | A4:2 A4:2 B4:4 G4:4 -:4 | A4:2 G4:2 E4:8 -:4 | B4:2 B4:2 D5:4 B4:4 -:4 | A4:2 G4:2 B4:8 -:4'] },
   };
+  /* Sections of FERRO E FUOCO. Sixteen steps to the bar, two chords to the bar.
+     Digits in a drum line are loudness, 9 the hardest. */
+  function forge(s) {
+    const ROOT = { E: 40, G: 43, A: 45, B: 47, D: 50 }; // roots and fifths only: with no third a chord is neither glad nor sad, just hard
+    const T1 = 'EA GE EA DB DA GE GG EE', T2 = 'EE DE EA GE GE AD EG EE', T3 = 'EE EE EA EE EG EE GG BB';
+    const RIDE = '9.459.459.459.67', FILL = '9.459.4596789789', SKIN = '..7.67....7.6767';
+    const ev = [], put = (u, i, m, d, v) => ev.push([u, i, m, d, v]), low = k => ROOT[k] - (ROOT[k] > 45 ? 12 : 0);
+    let at = 0;
+    const line = (inst, tune, tr, v) => { let u = at; for (const [n, d] of tune) { if (n != null) put(u, inst, n + tr, d, v); u += d; } };
+    const hits = (u, inst, pat, m, v) => [...pat].forEach((c, i) => { if (c !== '.') put(u + i, inst, m, 1, v * c / 9); });
+    const each = (ch, fn) => { ch.split(' ').forEach((c, b) => fn(at + b * 16, c, b)); at += ch.split(' ').length * 16; };
+    const gallop = (u, c, v) => [...c].forEach((k, h) => [0, 2, 3, 4, 6, 7].forEach(i => put(u + h * 8 + i, 'chug', low(k), i % 4 ? 1 : 2, v * (i % 4 ? .75 : 1))));
+    const growl = (u, c, v) => { if (c[0] === c[1]) put(u, 'trombones', low(c[0]), 14, v); else [...c].forEach((k, h) => put(u + h * 8, 'trombones', low(k), 7, v)); };
+    const shout = (u, c, v) => [...c].forEach((k, h) => { put(u + h * 8, 'chant', low(k) + 12, 3, v); put(u + h * 8, 'chant', low(k) + 19, 3, v * .7); });
+    const drums = (u, c, b, v) => { hits(u, 'war', b % 4 === 3 ? FILL : RIDE, 0, v); hits(u, 'timp', b % 2 ? '9.......9...7.7.' : '9.......7.......', low(c[0]), v * .7); hits(u, 'anvil', '....9.......9...', 0, v); };
+
+    put(0, 'crash', 0, 1, 1);                                              // the drums come first
+    each('EE EE EE EE', (u, c, b) => { hits(u, 'war', b === 3 ? FILL : RIDE, 0, 1); hits(u, 'timp', '9.......9...7.7.', 40, .7); if (b > 1) { gallop(u, c, .8); hits(u, 'anvil', '....9.......9...', 0, .9); } });
+    line('horns', s.m[0], 0, 1); put(at, 'crash', 0, 1, 1);                // horns in unison, low and blunt
+    each(T1, (u, c, b) => { drums(u, c, b, 1.2); gallop(u, c, .9); growl(u, c, .7); });
+    line('horns', s.m[0], 0, .9); line('horns', s.m[0], -5, .6); put(at, 'crash', 0, 1, 1); // again in bare parallel fourths, with shouts
+    each(T1, (u, c, b) => { drums(u, c, b, 1.2); hits(u, 'skin', SKIN, 0, .8); gallop(u, c, .9); growl(u, c, .8); shout(u, c, .9); });
+    line('chant', s.m[2], -12, 1.25); line('chant', s.m[2], -17, .8); put(at, 'crash', 0, 1, .8); // the war chant: voices, and drums that answer
+    each(T3, (u, c, b) => {
+      hits(u, 'war', '9...9...9...9.99', 0, 1.25); hits(u, 'skin', b % 2 ? '..6.66..6.6.9999' : '..6.66..6.6.9.99', 0, .9); hits(u, 'timp', '9.......9...9.9.', low(c[0]), .7); hits(u, 'anvil', '............9...', 0, .9);
+      if (b > 3) { gallop(u, c, .8); growl(u, c, .7); put(u + 12, 'horns', ROOT[c[1]] + 12, 1, .8); put(u + 14, 'horns', ROOT[c[1]] + 12, 2, .9); }
+    });
+    ['9...9...9...9...', '9...9...9...9...', '9.9.9.9.9.9.9.9.', '99999999........'].forEach((pat, b) => { // stamping, faster and faster, then a held breath
+      const k = 'EGAB'[b], u = at + b * 16; hits(u, 'war', pat, 0, 1 + b * .1); hits(u, 'timp', pat, low(k), .6); hits(u, 'skin', b === 3 ? '99999999........' : '..7...7...7...77', 0, .8);
+      const d = b < 2 ? 4 : 2; for (let i = 0; i < (b === 3 ? 8 : 16); i += d) { put(u + i, 'trombones', low(k), d * .7, .9); put(u + i, 'chug', low(k), d, 1); put(u + i, 'horns', ROOT[k] + 12, d * .6, .6 + b * .1); put(u + i, 'chant', low(k) + 12, d * .7, .9); }
+    });
+    at += 64; hits(at - 4, 'anvil', '9...', 0, 1.2);
+    line('horns', s.m[1], 0, 1); line('horns', s.m[1], -5, .65); line('chant', s.m[1], -12, .8); put(at, 'crash', 0, 1, 1.2); // everything at once
+    each(T2, (u, c, b) => { drums(u, c, b, 1.3); hits(u, 'skin', SKIN, 0, .95); hits(u, 'anvil', '........7.....7.', 0, .9); gallop(u, c, 1); growl(u, c, 1); if (b % 4 === 0) put(u, 'crash', 0, 1, .8); });
+    ev.sort((a, b) => a[0] - b[0]);
+    return { ev, len: at };
+  }
   for (const s of Object.values(SONGS)) { s.m = s.mel.map(parse); }
 
   function build(s) { // flatten one full pass into timed events
@@ -110,7 +195,8 @@ const AudioSys = (() => {
     if (song && song.name === name) return;
     stop(); song = { name };
     if (!ctx || !name) return;
-    const s = SONGS[name], b = build(s);
+    const s = SONGS[name], b = s.make ? s.make(s) : build(s);
+    if (s.hall) openHall();
     Object.assign(song, { s, ev: b.ev, len: b.len, i: 0, t0: ctx.currentTime + .08, rate: 1 });
     mus.gain.cancelScheduledValues(ctx.currentTime); mus.gain.setValueAtTime(.5, ctx.currentTime);
     timer = setInterval(sched, 40); sched();
@@ -130,6 +216,7 @@ const AudioSys = (() => {
   }
   function stop(fade) {
     clearInterval(timer); timer = null; song = null;
+    if (hall) hall.out.gain.setTargetAtTime(0, ctx.currentTime, fade || .06);
     if (ctx && fade) mus.gain.linearRampToValueAtTime(.0001, ctx.currentTime + fade);
   }
 

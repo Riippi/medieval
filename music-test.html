@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ferro e Fuoco: music test</title>
+<style>
+  body { margin: 0; background: #17110d; color: #e9d9b6; font: 16px/1.5 Georgia, serif; }
+  main { max-width: 620px; margin: 0 auto; padding: 40px 20px; }
+  h1 { margin: 0; font-size: 34px; letter-spacing: .04em; }
+  p { margin: 6px 0 22px; color: #b9a581; }
+  button { font: inherit; color: inherit; background: #2a1e16; border: 1px solid #5d4630; border-radius: 3px; padding: 10px 16px; cursor: pointer; }
+  button:hover { background: #38281c; }
+  button:focus-visible { outline: 2px solid #e6b450; outline-offset: 2px; }
+  button.on { background: #8e2a1c; border-color: #d0573d; color: #fff3da; }
+  #ferro { width: 100%; padding: 18px; font-size: 22px; }
+  ol { list-style: none; padding: 0; margin: 18px 0 34px; }
+  li { position: relative; display: flex; justify-content: space-between; padding: 7px 10px; border-bottom: 1px solid #33261b; color: #b9a581; }
+  li.now { color: #fff3da; background: #33201a; }
+  h2 { font-size: 18px; margin: 0 0 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+</style>
+<main>
+  <h1>Ferro e Fuoco</h1>
+  <p>Test track, about a minute and a half, then it loops. Headphones or real speakers help: most of it is low.</p>
+  <button id="ferro" data-song="ferro">Play</button>
+  <ol id="parts"></ol>
+  <h2>The game's current tracks, to compare</h2>
+  <div class="row" id="others"></div>
+  <h2>Fight sounds, to hear over the music</h2>
+  <div class="row" id="fx"></div>
+</main>
+<script src="src/audio.js"></script>
+<script>
+  const STEP = .146 * 16, PARTS = [[0, 'War drums, then strings and anvil'], [4, 'Horns hammer out the theme'], [12, 'Theme again, in bare fourths with shouts'], [20, 'War chant, answered by the drums'], [28, 'Stamping, then a held breath'], [32, 'Everything at once']], BARS = 40;
+  const $ = id => document.getElementById(id); let now = null, t0 = 0;
+  const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  $('parts').innerHTML = PARTS.map(([b, n]) => `<li><span>${n}</span><span>${clock(b * STEP)}</span></li>`).join('');
+  $('others').innerHTML = ['title', 'page', 'vigna', 'borgo', 'piazza', 'boss'].map(n => `<button data-song="${n}">${n}</button>`).join('');
+  $('fx').innerHTML = [['slash', 'Sword cut'], ['parry', 'Parry'], ['clang', 'Block'], ['big', 'Heavy blow'], ['slam', 'Hammer slam']].map(([k, n]) => `<button data-fx="${k}">${n}</button>`).join('');
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    AudioSys.init(); if (AudioSys.muted) AudioSys.toggle();
+    if (b.dataset.fx) return sfx(b.dataset.fx);
+    now = now === b.dataset.song ? null : b.dataset.song; t0 = performance.now();
+    if (now) AudioSys.play(now); else AudioSys.stop();
+    for (const x of document.querySelectorAll('[data-song]')) x.classList.toggle('on', x.dataset.song === now);
+    $('ferro').textContent = now === 'ferro' ? 'Stop' : 'Play';
+  });
+  setInterval(() => {
+    const bar = ((performance.now() - t0) / 1000 / STEP) % BARS;
+    [...$('parts').children].forEach((li, i) => li.classList.toggle('now', now === 'ferro' && bar >= PARTS[i][0] && bar < (PARTS[i + 1] || [BARS])[0]));
+  }, 100);
+</script>
+</html>
