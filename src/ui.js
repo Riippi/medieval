@@ -72,6 +72,7 @@ function drawWorld() {
   if (sh) { g.fillStyle = '#000'; g.fillRect(0, -8, W, H + 16); }
   const cam = Math.round(S.cam);
   for (const l of S.bg.layers) {
+    if (l.fg) continue; // drawn last, in front of the fighters
     if (l.par === 'drift') { const o = Math.floor(S.t * .06 + cam * .05) % l.w; g.drawImage(l.c, -o, 0); if (l.w - o < W) g.drawImage(l.c, l.w - o, 0); }
     else g.drawImage(l.c, -Math.round(S.cam * l.par), 0);
   }
@@ -100,6 +101,7 @@ function drawWorld() {
       else if (o.k === 'g') { const t = o.t / o.life, L = Math.round(Math.sin(t * Math.PI) * 13); g.fillStyle = o.red ? '#ff5040' : '#ffffff'; g.fillRect(x - L, y, L * 2 + 1, 1); g.fillRect(x, y - L, 1, L * 2 + 1); g.fillRect(x - 2, y - 2, 5, 5); g.fillStyle = o.red ? '#ffd0c0' : '#fff3a8'; g.fillRect(x - 1, y - 1, 3, 3); }
     }
   }
+  for (const l of S.bg.layers) if (l.fg) g.drawImage(l.c, -Math.round(S.cam * l.par), 0);
   if (S.D.tint) { g.globalCompositeOperation = 'multiply'; g.fillStyle = S.D.tint; g.fillRect(0, -8, W, H + 16); g.globalCompositeOperation = 'source-over'; }
   if (S.bg.torches.length) { g.globalCompositeOperation = 'lighter'; for (const x of S.bg.torches) if (hash(S.t >> 2, x) > .12) GLOW.draw(g, x - cam, 56); g.globalCompositeOperation = 'source-over'; }
   for (const f of S.fx) if (f.k === 'n') text(g, f.s, f.x - S.cam, f.y - f.z, f.c, '#1a0f14', .5);
