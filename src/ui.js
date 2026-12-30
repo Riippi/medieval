@@ -295,6 +295,7 @@ function drawPause() {
 
 /* ------------------------------------------------------------------ flow */
 const Game = {
+  level: 0, // for testing: ?level=1 to 4 in the address skips to that stage
   state: 'title', arg: 0, t: 0, fade: 16, next: null, paused: false,
   go(s, arg) { if (this.next) return; this.next = [s, arg]; this.fade = 0; },
   enter(s, arg) {
@@ -311,7 +312,7 @@ const Game = {
     if (this.fade < 0) this.fade++;
     this.t++;
     const ok = () => Input.hit('start') || Input.hit('atk') || Input.hit('jump');
-    if (this.state === 'title') { if (ok()) { this.newRun(); sfx('start'); this.go('page', 0); } }
+    if (this.state === 'title') { if (ok()) { this.newRun(); sfx('start'); if (this.level) this.go('play', this.level - 1); else this.go('page', 0); } }
     else if (this.state === 'page') { if (ok()) { if (!this.full) this.t = 9999; else { const d = PAGES[this.arg]; sfx('page'); if (d.stage == null) this.go('page', 1); else this.go('play', d.stage); } } }
     else if (this.state === 'play') {
       if (Input.hit('pause') || (!S.cut && Input.hit('start'))) { this.paused = !this.paused; sfx('select'); AudioSys.duck(this.paused); }

@@ -17,6 +17,11 @@ Or open `index.html` in a browser. There is nothing to install or build.
 | Start / pause | Enter / P | Start / Back |
 | Mute, scanlines | M, T | |
 
+## Testing
+
+Add `?level=1` to `?level=4` to the address to start at that level (4 is the boss), for example `https://moriest.fi/medieval/?level=4`.
+You start with full health and three lives, and a new game after a game over starts at the same level.
+
 ## Code
 
 - `src/gfx.js`: pixel rasteriser, palettes, font, title lettering

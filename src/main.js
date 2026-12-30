@@ -51,5 +51,7 @@
     let n = 0; while (acc >= 1000 / 60 && n < 5) { Game.step(); acc -= 1000 / 60; n++; }
     if (n) Game.draw();
   }
-  Game.enter('title'); requestAnimationFrame(t => { last = t; frame(t); });
+  const level = +new URLSearchParams(location.search).get('level');
+  if (STAGES[level - 1]) { Game.level = level; Game.newRun(); Game.enter('play', level - 1); } else Game.enter('title');
+  requestAnimationFrame(t => { last = t; frame(t); });
 })();
