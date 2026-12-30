@@ -145,8 +145,8 @@ const LEATHER = cloth('#22120e', '#3e2216', '#633a20', '#8b5a30', '#b58248');
 
 /* Cast. h = hair ramp pair, scale = body size */
 const CAST = {
-  galeazzo: { knight: 1, steel: STEEL, coat: RED, trim: GOLD, head: 'bascinet', out: '#170d1c', plume: BLUE, garter: 1, wpn: 'sword', scale: 1, emblem: '#ffe27a' },
-  maestro: { knight: 1, steel: STEEL, coat: RED, trim: GOLD, head: 'bascinet', out: '#170d1c', plume: BLUE, garter: 1, crown: 1, wpn: 'sword', scale: 1, emblem: '#ffe27a' },
+  galeazzo: { knight: 1, steel: STEEL, coat: RED, trim: GOLD, head: 'bascinet', out: '#170d1c', garter: 1, wpn: 'sword', scale: 1, emblem: '#ffe27a' },
+  maestro: { knight: 1, steel: STEEL, coat: RED, trim: GOLD, head: 'bascinet', out: '#170d1c', garter: 1, crown: 1, wpn: 'sword', scale: 1, emblem: '#ffe27a' },
   contrario: { knight: 1, steel: BLACKSTEEL, coat: PLUM, trim: GOLD, head: 'crowned', out: '#08060d', cloak: RED, garter: 1, wpn: 'sword', scale: 1.13, emblem: '#f5c842', wl: 40 },
   sconfitto: { knight: 1, steel: BLACKSTEEL, coat: PLUM, trim: GOLD, head: 'helmless', hair: ['#1b1418', '#3a2c30'], out: '#08060d', cloak: RED, garter: 0, wpn: 'sword', scale: 1.13, emblem: '#f5c842', wl: 40 },
 
@@ -347,15 +347,8 @@ function drawChar(p, who, pose, fr = 0) {
   });
 
   // head
-  const hp = T(...hc), ha = (pose.rot * -1 + pose.lean * .45 + pose.head) * RAD;
-  if (D.plume) {
-    const b = [hc[0] - 3, hc[1] - 9];
-    p.group(out, q => {
-      const w = pose.cl * 2 + Math.sin(fr * 1.1) * 1.2;
-      const c1 = [b[0] - 5, b[1] - 3 + w * .3], c2 = [b[0] - 11, b[1] + 1 + w * .7], c3 = [b[0] - 14, b[1] + 8 + w];
-      cap(q, c2, 2.4, c3, .9, D.plume); cap(q, c1, 2.7, c2, 2.5, D.plume); cap(q, b, 1.4, c1, 2.6, D.plume);
-    });
-  }
+  // on whole pixels: a tilted head resampled at a new fraction each frame changes shape
+  const hp = T(...hc).map(Math.round), ha = (pose.rot * -1 + pose.lean * .45 + pose.head) * RAD;
   const R = (D.steel || STEEL).r, hr = D.hair || ['#4a2818', '#6f4022'], S = D.ink ? INKW.r : SKIN.r;
   const pal = { 0: R[0], 1: R[0], 2: R[1], 3: R[2], 4: R[3], 5: R[4], k: D.ink ? '#6b3f22' : '#140d18', g: '#d19128', y: '#fff3a8', o: '#7a4513', r: '#d8263c', m: R[1], n: R[2],
     a: S[0], b: S[1], c: S[3], d: S[4], h: hr[0], H: hr[1], w: '#ffffff', e: D.ink ? '#6b3f22' : '#140d18' };
