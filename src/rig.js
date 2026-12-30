@@ -204,18 +204,19 @@ function drawChar(p, who, pose, fr = 0) {
   let H1 = [sc[0] + pose.h[0], sc[1] + pose.h[1]];
   const A = pose.a * RAD, dx = Math.cos(A), dy = -Math.sin(A);
   const kind = D.wpn, two = !pose.h2 && (kind === 'sword' || kind === 'fork' || kind === 'flail' || kind === 'hammer');
-  const n = ik(...shN, ...H1, 11.5, 11.5, 1); H1 = [n[2], n[3]];
+  // over: hands at the right shoulder, weapon passing behind the head
+  const eb = pose.over ? -1 : 1, n = ik(...shN, ...H1, 11.5, 11.5, eb); H1 = [n[2], n[3]];
   const gap = kind === 'sword' ? 6 : 13;
   let H2 = two ? [H1[0] - dx * gap, H1[1] - dy * gap] : pose.h2 ? [sc[0] + pose.h2[0], sc[1] + pose.h2[1]] : [sc[0] + 5 - pose.h[0] * .35, sc[1] + 14];
-  const f = ik(...shF, ...H2, 11.5, 11.5, 1); H2 = [f[2], f[3]];
+  const f = ik(...shF, ...H2, 11.5, 11.5, eb); H2 = [f[2], f[3]];
 
   // legs
-  const leg = (off, ft) => {
+  const leg = (off, ft, out) => { // out: knee and foot turned to the rear
     const h0 = [hx + off * fat, hy + 1], an = [ft[0], -ft[1] - 3.5];
-    const k = ik(...h0, ...an, 15, 14.5, -1);
-    return { h0, k: [k[0], k[1]], a: [k[2], k[3]], tip: ft[2] || 0 };
+    const k = ik(...h0, ...an, 15, 14.5, out ? 1 : -1);
+    return { h0, k: [k[0], k[1]], a: [k[2], k[3]], tip: ft[2] || 0, dir: out ? -1 : 1 };
   };
-  const LN = leg(-2, pose.fN), LF = leg(2.2, pose.fF);
+  const LN = leg(-2, pose.fN, pose.open), LF = leg(2.2, pose.fF);
 
   const cap = (q, a, r1, b, r2, m) => { const u = T(...a), v = T(...b); q.cap(u[0], u[1], r1 * s, v[0], v[1], r2 * s, m); };
   const ell = (q, a, rx, ry, m) => { const u = T(...a); q.ell(u[0], u[1], rx * s, ry * s, m); };
@@ -228,7 +229,7 @@ function drawChar(p, who, pose, fr = 0) {
     p.group(out, q => {
       // shoe: Fiore's figures wear long pointed ones
       const t = L.tip * RAD, fx = Math.cos(t), fy = Math.sin(t), a = L.a;
-      const pt = (x, y) => [a[0] + x * fx - y * fy, a[1] + x * fy + y * fx];
+      const pt = (x, y) => [a[0] + (x * fx - y * fy) * L.dir, a[1] + x * fy + y * fx];
       poly(q, [pt(-3.4, -1), pt(2, -2), pt(6, 1), pt(11, 2.8), pt(11, 3.6), pt(-3.6, 3.6)], K || D.ink ? m : far ? dark(LEATHER) : LEATHER);
       cap(q, L.k, 3.5 * tw, L.a, 2.5 * tw, m);
       cap(q, L.h0, 4.9 * tw, L.k, 3.7 * tw, m);
@@ -315,7 +316,7 @@ function drawChar(p, who, pose, fr = 0) {
     poly(q, [e, b, [b[0] - 7 - sway * .4, b[1] + 16], [b[0] - 13 - sway, Math.min(b[1] + 39, -3)], [b[0] - 5 - sway, Math.min(b[1] + 41, -2)], [hx + 3, Math.min(hy + 16, -4)]], dark(D.cloak), { folds: 3, ph: .1 });
   });
   if (pose.behind) { drawArm(shF, [f[0], f[1]], H2, true); drawWeapon(); drawHand(H2, true); }
-  else drawArm(shF, [f[0], f[1]], H2, true);
+  else if (!pose.over) drawArm(shF, [f[0], f[1]], H2, true);
   drawLeg(LF, true);
   drawLeg(LN, false);
 
@@ -346,6 +347,8 @@ function drawChar(p, who, pose, fr = 0) {
     }
   });
 
+  if (pose.over) drawWeapon();
+
   // head
   // on whole pixels: a tilted head resampled at a new fraction each frame changes shape
   const hp = T(...hc).map(Math.round), ha = (pose.rot * -1 + pose.lean * .45 + pose.head) * RAD;
@@ -367,8 +370,8 @@ function drawChar(p, who, pose, fr = 0) {
   }
 
   drawSmear();
-  if (!pose.behind) drawWeapon();
-  if (!pose.behind && (two || pose.h2)) drawHand(H2, true);
+  if (pose.over) { drawArm(shN, [n[0], n[1]], H1, false); drawArm(shF, [f[0], f[1]], H2, false); drawHand(H2, false); drawHand(H1, false); return; }
+  if (!pose.behind) { drawWeapon(); if (two || pose.h2) drawHand(H2, true); }
   drawArm(shN, [n[0], n[1]], H1, false);
   drawHand(H1, false);
 }
@@ -389,7 +392,8 @@ const walkCycle = (base, n, stride, lift, bob, t, armSwing = 1) => Array.from({ 
 
 // ready stance: posta breve, point toward the enemy's face
 const K0 = P({ hip: [0, 28], lean: 5, fN: [-10, 0], fF: [10, 0], h: [9, 13], a: 52 });
-const DONNA = P({ hip: [-3, 28], lean: -5, fN: [-11, 0], fF: [9, 0], h: [-5, 0], a: 142, behind: true, cl: .4 });
+// posta di donna, after the Getty manuscript: weight back, front leg long
+const DONNA = P({ hip: [-3, 25], lean: -4, head: 3, fN: [-13, 0], fF: [21, 0], h: [-12, -1], a: 39, over: true, open: true, cl: .4 });
 const LUNGE = P({ hip: [7, 24], lean: 16, fN: [-17, 0, 10], fF: [21, 0], h: [20, 4], a: 1, cl: 1.6 });
 
 /* step = [pose, ticks, {hit, tw(in-betweens)}] */
@@ -398,14 +402,14 @@ const KNIGHT = {
   walk: { loop: 1, s: walkCycle(P({ hip: [1, 29], lean: 6, h: [9, 13], a: 58 }), 8, 11, 5, 1.6, 5) },
   run: { loop: 1, s: walkCycle(P({ hip: [2, 27.5], lean: 19, h: [3, 15], a: -158, head: -8, cl: 2, behind: true }), 8, 16, 9, 2.4, 4, 3) },
   // 1. fendente: down from the shoulder through the teeth to the knee
-  fendente: { s: [[P({ h: [-3, -2], a: 122 }, DONNA), 4], [P({ hip: [3, 27], lean: 11, fF: [13, 0], h: [16, 3], a: 18, smear: { from: 135, to: 18, r: 47 }, cl: 1 }), 3, { hit: 1 }], [P({ hip: [4, 26], lean: 14, fF: [14, 0], h: [13, 14], a: -38, smear: { from: 70, to: -38, r: 47 }, cl: 1.4 }), 5, { hit: 1 }], [P({ hip: [4, 26], lean: 13, fF: [14, 0], h: [11, 16], a: -48, cl: .8 }), 7]] },
+  fendente: { s: [[P({ hip: [-3, 28], lean: -5, fN: [-11, 0], h: [-8, -2], a: 122, over: true, cl: .4 }), 4], [P({ hip: [3, 27], lean: 11, fF: [13, 0], h: [16, 3], a: 18, smear: { from: 135, to: 18, r: 47 }, cl: 1 }), 3, { hit: 1 }], [P({ hip: [4, 26], lean: 14, fF: [14, 0], h: [13, 14], a: -38, smear: { from: 70, to: -38, r: 47 }, cl: 1.4 }), 5, { hit: 1 }], [P({ hip: [4, 26], lean: 13, fF: [14, 0], h: [11, 16], a: -48, cl: .8 }), 7]] },
   // 2. sottano: back up the same line
   sottano: { s: [[P({ hip: [1, 26], lean: 8, h: [0, 18], a: -150, fF: [12, 0], behind: true }), 4], [P({ hip: [4, 26], lean: 8, fF: [14, 0], h: [16, 9], a: -8, smear: { from: -130, to: -5, r: 46 }, cl: 1 }), 3, { hit: 1 }], [P({ hip: [4, 28], lean: 2, fF: [13, 0], h: [14, -3], a: 58, smear: { from: -50, to: 60, r: 47 }, cl: 1.4 }), 5, { hit: 1 }], [P({ hip: [3, 28], lean: 0, fF: [13, 0], h: [11, -6], a: 80 }), 7]] },
   // 3. mezzano: flat, with the true edge
   mezzano: { s: [[P({ hip: [-1, 28], lean: -3, h: [-6, 7], a: 176, behind: true }), 5], [P({ hip: [5, 26], lean: 8, fF: [15, 0], h: [17, 8], a: 8, smear: { from: 200, to: 5, r: 52, flat: .36, c: [3, 8] }, cl: 1.6 }), 4, { hit: 1 }], [P({ hip: [5, 26], lean: 10, fF: [15, 0], h: [17, 9], a: -10, smear: { from: 120, to: -20, r: 52, flat: .36, c: [3, 8] }, cl: 1.6 }), 4, { hit: 1 }], [P({ hip: [4, 27], lean: 6, fF: [14, 0], h: [8, 11], a: -30, cl: .6 }), 8]] },
   // 4. punta: into posta longa
   punta: { s: [[P({ hip: [-3, 27], lean: -2, h: [-2, 4], a: 4, fF: [9, 0] }), 6], [P({ hip: [4, 25], lean: 10, fF: [17, 3], fN: [-14, 0], h: [14, 4], a: 2, cl: 1 }), 2], [P({ thrust: 1 }, LUNGE), 7, { hit: 1 }], [LUNGE, 6], [P({ hip: [3, 27], lean: 8, h: [11, 10], a: 25 }), 5]] },
-  donna: { loop: 1, s: [[DONNA, 8], [P({ hip: [-3, 27.4], a: 145 }, DONNA), 8]] },
+  donna: { loop: 1, s: [[DONNA, 8], [P({ hip: [-3, 24.5], a: 38 }, DONNA), 8]] },
   colpo: { s: [[P({ hip: [0, 31], lean: -4, h: [2, -12], a: 108, fF: [10, 4] }), 4], [P({ hip: [7, 24], lean: 16, fF: [20, 0], fN: [-14, 0], h: [18, 4], a: 5, smear: { from: 150, to: 5, r: 54 }, cl: 2 }), 3, { hit: 1 }], [P({ hip: [9, 21], lean: 24, fF: [21, 0], fN: [-14, 0], h: [14, 16], a: -48, smear: { from: 90, to: -48, r: 54 }, cl: 2 }), 6, { hit: 1 }], [P({ hip: [9, 21], lean: 24, fF: [21, 0], fN: [-14, 0], h: [13, 17], a: -52, cl: 1 }), 13]] },
   passata: { s: [[P({ hip: [4, 26], lean: 16, h: [2, 8], a: 2, fF: [14, 4] }), 4], [P({ hip: [9, 23], lean: 22, fF: [24, 0], thrust: 1 }, LUNGE), 12, { hit: 1 }], [LUNGE, 9]] },
   jump: { hold: 1, s: [[P({ hip: [0, 25], fN: [-7, 0], fF: [7, 0], lean: 10, h: [6, 14], a: 60 }), 3], [P({ hip: [0, 31], fN: [-9, 6, 30], fF: [6, 10, 10], lean: 6, h: [6, 6], a: 80, cl: -1 }), 40]] },

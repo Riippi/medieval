@@ -290,7 +290,7 @@ function updatePlayer(p) {
     }
     case 'charge':
       if (mx) p.face = mx;
-      if (p.t === 22) { sfx('select'); star(p.x - p.face * 20, p.y - 1, 66, false, 3); say('POSTA DI DONNA'); }
+      if (p.t === 22) { sfx('select'); star(p.x + p.face * 12, p.y + 1, 65, false, 3); say('POSTA DI DONNA'); }
       if (h.guard) { p.go('guard', 'guard'); raise(); break; }
       if (!h.heavy) startMove(p, p.t >= 22 ? 'donna' : 'affondo');
       break;
@@ -483,7 +483,7 @@ function bossAct(e) {
   const p = S.p, g = e.g, mv = g.atk;
   if (e.stage === 0) {
     if (e.t < e.wt * .7) { e.face = sgn(p.x - e.x); e.y += clamp(p.y - e.y, -.7, .7); }
-    if (e.t === e.wt - 11 || (mv.unblock && e.t % 12 === 6)) FXL('g', e.x + (e.gk === 'finestra' ? e.face * 34 : -e.face * 14), e.y + 1, e.gk === 'cinghiaro' ? 24 : e.gk === 'codalonga' ? 40 : 78, { life: 12, red: mv.unblock });
+    if (e.t === e.wt - 11 || (mv.unblock && e.t % 12 === 6)) FXL('g', e.x + (e.gk === 'finestra' ? e.face * 34 : e.gk === 'donna' ? e.face * 17 : -e.face * 14), e.y + 1, e.gk === 'cinghiaro' ? 24 : e.gk === 'codalonga' ? 40 : e.gk === 'donna' ? 76 : 78, { life: 12, red: mv.unblock });
     if (e.t >= e.wt) { e.stage = 1; e.t = 0; e.play(g.anim, true); sfx('heavy'); }
     return;
   }
